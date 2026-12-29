@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Test Execution and Defect Tracker</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div>
+    <h1>Test Execution and Defect Tracker</h1>
+    <p class="subtitle">Daily test execution, target tracking and defect logging for manual QA work.</p>
+  </div>
+  <div class="topbar-actions">
+    <button id="exportBtn" type="button">Export results (CSV)</button>
+    <button id="loadSampleBtn" type="button" class="secondary">Reload sample data</button>
+    <button id="clearBtn" type="button" class="danger-outline">Clear all data</button>
+  </div>
+</header>
+
+<p class="sample-banner" id="sampleBanner">
+  <strong>Sample data:</strong> the pre-loaded test cases and defect are fictional examples,
+  clearly marked <span class="badge badge-sample">SAMPLE</span> — they are not real project data.
+  Add your own cases below, or clear all data to start fresh. Everything is stored only in
+  this browser (localStorage).
+</p>
+
+<p id="message" class="message" role="status" aria-live="polite"></p>
+
+<section class="cards" aria-label="Dashboard">
+  <div class="card"><span class="card-label">Total cases</span><span class="card-value" id="statTotal">0</span></div>
+  <div class="card pass"><span class="card-label">Pass</span><span class="card-value" id="statPass">0</span></div>
+  <div class="card"><span class="card-label">Pass % (of executed)</span><span class="card-value" id="statPassPct">0%</span></div>
+  <div class="card fail"><span class="card-label">Fail</span><span class="card-value" id="statFail">0</span></div>
+  <div class="card blocked"><span class="card-label">Blocked</span><span class="card-value" id="statBlocked">0</span></div>
+  <div class="card"><span class="card-label">Not run</span><span class="card-value" id="statNotRun">0</span></div>
+  <div class="card"><span class="card-label">Open defects</span><span class="card-value" id="statOpenDefects">0</span></div>
+</section>
+
+<section class="panel" aria-label="Daily target">
+  <h2>Daily target</h2>
+  <div class="target-row">
+    <label>Target executions for today
+      <input id="targetInput" type="number" min="0" step="1" value="10">
+    </label>
+    <button id="saveTargetBtn" type="button">Save target</button>
+    <p id="targetSummary" class="target-summary"></p>
+  </div>
+  <div class="progress" aria-hidden="true"><div id="targetBar" class="progress-bar"></div></div>
+</section>
+
+<section class="grid">
+  <form id="addCaseForm" class="panel">
+    <h2>Add test case</h2>
+    <label>ID (optional — auto-generated if blank)
+      <input id="newId" type="text" placeholder="TC-009">
+    </label>
+    <label>Title *
+      <input id="newTitle" type="text" required placeholder="e.g. Login with valid credentials">
+    </label>
+    <label>Module *
+      <input id="newModule" type="text" required placeholder="e.g. Login">
+    </label>
+    <label>Priority
+      <select id="newPriority">
+        <option>High</option>
+        <option selected>Medium</option>
+        <option>Low</option>
+      </select>
+    </label>
+    <button type="submit">Add test case</button>
+  </form>
+
+  <div class="panel">
+    <h2>Import test cases (CSV)</h2>
+    <p class="hint">Header row required: <code>id,title,module,priority</code>
+      (id and priority may be blank). Paste CSV or choose a file.</p>
+    <textarea id="importText" rows="5" spellcheck="false"
+      placeholder="id,title,module,priority&#10;,Forgot password sends reset email,Login,High"></textarea>
+    <div class="row">
+      <button id="importBtn" type="button">Import pasted CSV</button>
+      <label class="file-label">Import from file
+        <input id="importFile" type="file" accept=".csv,text/csv,text/plain">
+      </label>
+    </div>
+  </div>
+</section>
+
+<section class="panel" aria-label="Test cases">
+  <h2>Test cases &amp; execution</h2>
+  <div class="filters">
+    <label>Search
+      <input id="filterQuery" type="search" placeholder="ID, title, module…">
+    </label>
+    <label>Status
+      <select id="filterStatus">
+        <option>All</option><option>Not Run</option><option>Pass</option>
+        <option>Fail</option><option>Blocked</option>
+      </select>
+    </label>
+    <label>Module
+      <select id="filterModule"><option>All</option></select>
+    </label>
+    <label>Priority
+      <select id="filterPriority">
+        <option>All</option><option>High</option><option>Medium</option><option>Low</option>
+      </select>
+    </label>
+  </div>
+  <p class="hint">To execute: pick Pass / Fail / Blocked, fill actual result
+    (required for Fail) and remarks (required for Blocked — name the blocker),
+    check the date, then press <em>Save execution</em>.</p>
+  <div class="table-wrap">
+    <table id="caseTable">
+      <thead>
+        <tr>
+          <th>ID</th><th>Title</th><th>Module</th><th>Priority</th><th>Status</th>
+          <th>Actual result</th><th>Remarks</th><th>Executed on</th><th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="caseBody"></tbody>
+    </table>
+  </div>
+  <p id="caseEmpty" class="hint" hidden>No test cases match the current filters.</p>
+</section>
+
+<section class="panel" aria-label="Defect log">
+  <h2>Defect log</h2>
+  <p class="hint">A defect can only be raised against a <strong>failed</strong> test case.
+    Life cycle: Open → Fixed → Retest → Closed (Retest can reopen if the fix fails).</p>
+  <form id="addDefectForm" class="defect-form">
+    <label>Failed test case
+      <select id="defectCase"></select>
+    </label>
+    <label>Defect title *
+      <input id="defectTitle" type="text" required placeholder="Short, specific summary">
+    </label>
+    <label>Severity
+      <select id="defectSeverity">
+        <option>Critical</option><option selected>Major</option>
+        <option>Minor</option><option>Trivial</option>
+      </select>
+    </label>
+    <label>Priority
+      <select id="defectPriority">
+        <option>High</option><option selected>Medium</option><option>Low</option>
+      </select>
+    </label>
+    <button type="submit">Raise defect</button>
+  </form>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Defect ID</th><th>Test case</th><th>Title</th><th>Severity</th>
+          <th>Priority</th><th>Status</th><th>Move to</th></tr>
+      </thead>
+      <tbody id="defectBody"></tbody>
+    </table>
+  </div>
+  <p id="defectEmpty" class="hint" hidden>No defects logged yet.</p>
+</section>
+
+<footer>
+  <p>Portfolio project by Sparsh Dixit — manual QA / Quality Services.
+     Sample data is fictional and labelled SAMPLE. Data never leaves this browser.</p>
+</footer>
+
+<script src="logic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
